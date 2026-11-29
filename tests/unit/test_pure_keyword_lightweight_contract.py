@@ -325,3 +325,48 @@ def test_low_rate_corridor_hidden_fallback_contract():
     assert low_rate_filter.search("🇯🇵日本专线-0.1倍率")
     assert low_rate_filter.search("🇺🇸美国纽约-0.01倍率")
     assert not low_rate_filter.search("🇸🇬新加坡专线")
+
+
+def test_skeet_provider_refresh_health_check_and_city_routing():
+    """SKE (skeet) refreshes every 900s with active health-check, exposes 🧼 SKE, and matches city aliases."""
+    top_template = (
+        SERVICES_ROOT
+        / "collections/ansible_collections/vps/services/roles/docker_apps/templates/sub_store_capability_profile.yaml.j2"
+    ).read_text(encoding="utf-8")
+    loader = jinja2.DictLoader(
+        {
+            "sub_store_capability_profile/proxy_providers.yaml.j2": (
+                TEMPLATES_DIR / "proxy_providers.yaml.j2"
+            ).read_text(encoding="utf-8"),
+            "sub_store_capability_profile/rules.yaml.j2": (TEMPLATES_DIR / "rules.yaml.j2").read_text(encoding="utf-8"),
+            "sub_store_capability_profile/dns.yaml.j2": (TEMPLATES_DIR / "dns.yaml.j2").read_text(encoding="utf-8"),
+            "sub_store_capability_profile/private_rules.yaml.j2": "",
+            "sub_store_capability_profile/rules.yaml": (TEMPLATES_DIR / "rules.yaml").read_text(encoding="utf-8"),
+        }
+    )
+    tpl = make_jinja_env(loader=loader).from_string(top_template)
+    rendered = tpl.render(
+        docker_apps_sub_store_capability_providers=[
+            {"name": "yfjc", "provider-id": "yfjc", "enabled": True, "display-group": "AIRPORT"},
+            {"name": "skeet", "provider-id": "skeet", "enabled": True, "additional-prefix": ["[SKE]"]},
+            {"name": "sakura", "provider-id": "sakura", "enabled": True, "display-group": "SK", "metered": True},
+        ],
+        singbox_domain="uk.suai.eu.org",
+        sub_store_capability_source_provider_suffix="cap-prov",
+    )
+    payload = yaml.safe_load(rendered)
+
+    ske_prov = payload["proxy-providers"]["source-skeet"]
+    assert ske_prov["interval"] == 900
+    assert ske_prov["health-check"]["enable"] is True
+    assert ske_prov["health-check"]["lazy"] is False
+    assert payload["proxy-providers"]["source-sakura"]["health-check"]["enable"] is False
+
+    groups = {g["name"]: g for g in payload.get("proxy-groups", [])}
+    assert groups["🧼 SKE"]["use"] == ["source-skeet"]
+    assert re.search(groups["🧼 SKE"]["filter"], "[SKE] London-Hy2")
+
+    assert re.search(groups["🇯🇵 JP · 机场AI"]["filter"], "[SKE] Tokyo-Hy2")
+    assert re.search(groups["🇺🇸 US · 机场AI"]["filter"], "[SKE] Virginia-Hy2")
+    assert re.search(groups["🇭🇰 港澳"]["filter"], "[SKE] Hong Kong-Hy2")
+    assert not re.search(groups["🇯🇵 JP · 千兆"]["filter"], "[SKE] Tokyo-Hy2")
