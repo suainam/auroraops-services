@@ -58,7 +58,13 @@ proxies: []
 {%- set cloady_groups.items = cloady_groups.items + [('source-cloady-' ~ region, '[NAT] Cloady ' ~ (region | upper) ~ ' 高可用')] %}
 {% endfor %}
 {% set ai_url   = 'https://www.cloudflare.com/cdn-cgi/trace' %}
-{% set regions = [{'c': 'HK', 'f': '🇭🇰'}, {'c': 'TW', 'f': '🇹🇼'}, {'c': 'JP', 'f': '🇯🇵'}, {'c': 'SG', 'f': '🇸🇬'}, {'c': 'US', 'f': '🇺🇸'}] %}
+{% set regions = [
+  {'c': 'HK', 'f': '🇭🇰', 'alias': 'Hong Kong'},
+  {'c': 'TW', 'f': '🇹🇼', 'alias': ''},
+  {'c': 'JP', 'f': '🇯🇵', 'alias': 'Tokyo'},
+  {'c': 'SG', 'f': '🇸🇬', 'alias': 'Singapore'},
+  {'c': 'US', 'f': '🇺🇸', 'alias': 'Virginia|Ashburn'}
+] %}
 proxy-groups:
   - name: "🚀 默认代理"
     type: select
@@ -131,6 +137,13 @@ proxy-groups:
     use: {{ general_airport_src.items | to_json }}
     empty-fallback: REJECT
     filter: "(?i)\\[BP\\]"
+{% if 'source-skeet' in general_airport_src.items %}
+  - name: "🧼 SKE"
+    type: select
+    use: ["source-skeet"]
+    empty-fallback: REJECT
+    filter: "(?i)\\[SKE\\]"
+{% endif %}
   - name: "💰 低倍率走廊"
     type: fallback
     use: {{ general_airport_src.items | to_json }}
@@ -194,7 +207,7 @@ proxy-groups:
     type: url-test
     use: {{ general_airport_src.items | to_json }}
     empty-fallback: REJECT
-    filter: "(?i)^(?!.*(?:剩余流量|套餐到期|距离下次|请每月|更-?新.*订阅|官网|更换客户端|Shadowrocket客户端|clash.*客户端|请自行修改|去油管广告|Youtube去广告)).*(\\[{{ r.c }}\\]|\\b{{ r.c }}\\b|{{ r.f }})"
+    filter: "(?i)^(?!.*(?:剩余流量|套餐到期|距离下次|请每月|更-?新.*订阅|官网|更换客户端|Shadowrocket客户端|clash.*客户端|请自行修改|去油管广告|Youtube去广告)).*(\\[{{ r.c }}\\]|\\b{{ r.c }}\\b|{{ r.f }}{% if r.alias %}|{{ r.alias }}{% endif %})"
     url: {{ test_url }}
     interval: 120
     timeout: 2500
@@ -225,7 +238,7 @@ proxy-groups:
     type: fallback
     use: {{ general_airport_src.items | to_json }}
     empty-fallback: REJECT
-    filter: "(?i)(?!.*送中)(\\[{{ r.c }}\\]|\\b{{ r.c }}\\b|{{ r.f }}).*((?<![a-zA-Z])(AI|GPT|Gemini|OpenAI|Claude)|(高速|超高速|专线|千兆|1000M|Trojan|Hysteria|HY[0-9]|原生|家宽))"
+    filter: "(?i)(?!.*送中)(\\[{{ r.c }}\\]|\\b{{ r.c }}\\b|{{ r.f }}{% if r.alias %}|{{ r.alias }}{% endif %}).*((?<![a-zA-Z])(AI|GPT|Gemini|OpenAI|Claude)|(高速|超高速|专线|千兆|1000M|Trojan|Hysteria|HY[0-9]|原生|家宽))"
     url: {{ ai_url }}
     interval: 180
     timeout: 5000
@@ -277,7 +290,7 @@ proxy-groups:
     type: url-test
     use: {{ general_airport_src.items | to_json }}
     empty-fallback: REJECT
-    filter: "(?i)^(?!.*(?:剩余流量|套餐到期|距离下次|请每月|更-?新.*订阅|官网)).*(\\[(HK|TW)\\]|\\b(HK|TW)\\b|🇭🇰|🇹🇼)"
+    filter: "(?i)^(?!.*(?:剩余流量|套餐到期|距离下次|请每月|更-?新.*订阅|官网)).*(\\[(HK|TW)\\]|\\b(HK|TW)\\b|🇭🇰|🇹🇼|Hong Kong)"
     url: {{ test_url }}
     interval: 300
     timeout: 5000
