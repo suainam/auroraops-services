@@ -19,6 +19,9 @@ tailscale_repo_list: /etc/apt/sources.list.d/tailscale.list
 tailscale_fact_path: /etc/ansible/facts.d/tailscale.fact
 tailscale_state_dir: /var/lib/tailscale
 tailscale_preserve_state_on_rollback: true
+tailscale_apt_repo_configured: false
+tailscale_apt_repo_key_url: "https://pkgs.tailscale.com/stable/debian/{{ ansible_distribution_release }}.noarmor.gpg"
+tailscale_apt_repo_list_url: "https://pkgs.tailscale.com/stable/debian/{{ ansible_distribution_release }}.tailscale-keyring.list"
 tailscale_download_environment: "{{ {
   'http_proxy': proxy_http,
   'https_proxy': proxy_https,

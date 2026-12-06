@@ -15,6 +15,34 @@
   when: tailscale_enabled | bool
   tags: [deploy, services, tailscale, tailscale_preflight, phase3]
 
+- name: Install Tailscale GPG keyring on Debian
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ tailscale_apt_repo_key_url }}"
+    dest: "{{ tailscale_repo_keyring }}"
+    mode: "0644"
+  environment: "{{ tailscale_download_environment }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_apt_repo_configured | bool
+    - ansible_os_family == 'Debian'
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_install, phase3]
+
+- name: Install Tailscale apt source on Debian
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ tailscale_apt_repo_list_url }}"
+    dest: "{{ tailscale_repo_list }}"
+    mode: "0644"
+  environment: "{{ tailscale_download_environment }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_apt_repo_configured | bool
+    - ansible_os_family == 'Debian'
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_install, phase3]
+
 - name: Install Tailscale package on Debian
   become: true
   ansible.builtin.apt:
