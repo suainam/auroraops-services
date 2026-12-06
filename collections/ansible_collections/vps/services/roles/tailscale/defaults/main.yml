@@ -24,6 +24,8 @@ tailscale_apt_repo_key_url: "https://pkgs.tailscale.com/stable/debian/{{ ansible
 tailscale_apt_repo_list_url: "https://pkgs.tailscale.com/stable/debian/{{ ansible_distribution_release }}.tailscale-keyring.list"
 tailscale_auth_key_path: /etc/auroraops/tailscale-auth.key
 tailscale_up_timeout: 60s
+tailscale_relay_server_port: 0
+tailscale_relay_server_static_endpoints: []
 tailscale_download_environment: "{{ {
   'http_proxy': proxy_http,
   'https_proxy': proxy_https,

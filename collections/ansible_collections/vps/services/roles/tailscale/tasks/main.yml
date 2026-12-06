@@ -149,6 +149,21 @@
     - not ansible_check_mode
   tags: [deploy, services, tailscale, tailscale_config, phase3]
 
+- name: Configure Tailscale Peer Relay
+  become: true
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - set
+      - "--relay-server-port={{ tailscale_relay_server_port }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_relay_server_port | int > 0
+    - not ansible_check_mode
+  register: tailscale_relay_set
+  changed_when: false
+  tags: [deploy, services, tailscale, tailscale_config, phase3]
+
 - name: Persist Tailscale rollback baseline
   become: true
   ansible.builtin.copy:
