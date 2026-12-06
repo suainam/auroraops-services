@@ -123,7 +123,7 @@
 - name: Build Tailscale configuration arguments
   ansible.builtin.set_fact:
     tailscale_up_args: "{{
-        ['up', '--hostname=' ~ tailscale_hostname, '--timeout=' ~ tailscale_up_timeout]
+        ['tailscale', 'up', '--hostname=' ~ tailscale_hostname, '--timeout=' ~ tailscale_up_timeout]
         + (['--auth-key=file:' ~ tailscale_auth_key_path] if tailscale_auth_key | length > 0 else [])
         + (['--advertise-tags=' ~ (tailscale_tags | join(','))] if tailscale_tags | length > 0 else [])
         + (['--advertise-routes=' ~ (tailscale_advertise_routes | join(','))] if tailscale_advertise_routes | length > 0 else [])
