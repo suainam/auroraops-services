@@ -156,6 +156,7 @@
       - tailscale
       - set
       - "--relay-server-port={{ tailscale_relay_server_port }}"
+      - "--relay-server-static-endpoints={{ tailscale_relay_server_static_endpoints | join(',') }}"
   when:
     - tailscale_enabled | bool
     - tailscale_relay_server_port | int > 0
