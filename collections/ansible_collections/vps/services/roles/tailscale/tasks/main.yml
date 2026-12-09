@@ -83,7 +83,7 @@
 - name: Apply Tailscale configuration
   become: true
   ansible.builtin.command:
-    argv: "{{ tailscale_up_args }}"
+    argv: "{{ ['tailscale'] + tailscale_up_args }}"
   environment: "{{ tailscale_download_environment }}"
   no_log: true
   changed_when: false
