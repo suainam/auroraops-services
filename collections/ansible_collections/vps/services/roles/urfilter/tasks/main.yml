@@ -304,12 +304,27 @@
 
 - name: Configure Tailscale serve (HTTPS 443 -> 127.0.0.1:{{ urfilter_port }})
   become: true
-  ansible.builtin.command: "tailscale serve --bg --https={{ urfilter_serve_port }} http://127.0.0.1:{{ urfilter_port }}"
-  changed_when: true
+  ansible.builtin.command: "timeout 10 tailscale serve --bg --https={{ urfilter_serve_port }} http://127.0.0.1:{{ urfilter_port }}"
+  register: urfilter_serve_cmd
+  changed_when: urfilter_serve_cmd.rc == 0
+  failed_when: false
   when:
     - urfilter_enabled | bool
     - not ansible_check_mode
     - "('127.0.0.1:' ~ (urfilter_port | string)) not in (urfilter_serve_status.stdout | default(''))"
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Warn if Tailscale serve requires tailnet approval
+  ansible.builtin.debug:
+    msg: >-
+      Tailscale Serve on {{ urfilter_serve_port }} was not enabled automatically (rc={{ urfilter_serve_cmd.rc }}).
+      {{ urfilter_serve_cmd.stdout | default('') }} {{ urfilter_serve_cmd.stderr | default('') }}
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_serve_cmd is defined
+    - not (urfilter_serve_cmd.skipped | default(false))
+    - urfilter_serve_cmd.rc | default(0) != 0
   tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
 
 - name: Check Tailscale funnel status for URFilter
