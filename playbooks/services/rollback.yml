@@ -23,6 +23,22 @@
     - phase2
     - services
     - easytier
+  - name: 回滚 services.cliproxyapi
+    include_role:
+      name: vps.services.cliproxyapi
+      tasks_from: rollback
+      apply:
+        tags:
+        - rollback
+        - phase3
+        - services
+        - cliproxyapi
+    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+    tags:
+    - rollback
+    - phase3
+    - services
+    - cliproxyapi
   - name: 回滚 services.cloudflared
     include_role:
       name: vps.services.cloudflared
@@ -174,6 +190,22 @@
     - qmd_links
     - qmd_verify
     - qmd_rollback
+  - name: 回滚 services.singbox
+    include_role:
+      name: vps.services.singbox
+      tasks_from: rollback
+      apply:
+        tags:
+        - rollback
+        - phase3
+        - services
+        - singbox
+    when: auroraops_roles['services']['singbox'] | default(true) | bool
+    tags:
+    - rollback
+    - phase3
+    - services
+    - singbox
   - name: 回滚 services.tailscale
     include_role:
       name: vps.services.tailscale
@@ -246,22 +278,22 @@
     - nginx_cfip
     - nginx_logrotate
     - nginx_config
-  - name: 回滚 services.cliproxyapi
+  - name: 回滚 services.urfilter
     include_role:
-      name: vps.services.cliproxyapi
+      name: vps.services.urfilter
       tasks_from: rollback
       apply:
         tags:
         - rollback
-        - phase5
+        - phase4
         - services
-        - cliproxyapi
-    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+        - urfilter
+    when: auroraops_roles['services']['urfilter'] | default(true) | bool
     tags:
     - rollback
-    - phase5
+    - phase4
     - services
-    - cliproxyapi
+    - urfilter
   - name: 回滚 services.container_deployer
     include_role:
       name: vps.services.container_deployer
@@ -323,3 +355,5 @@
     - shellcrash
     - optimizer
     - manifest
+  vars_files:
+  - ../../secrets/vault.yml

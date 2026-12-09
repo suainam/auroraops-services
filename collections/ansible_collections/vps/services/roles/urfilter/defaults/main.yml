@@ -1,0 +1,31 @@
+---
+# Defaults for vps.services.urfilter (Muse-UR / URFilter)
+urfilter_enabled: "{{ auroraops_roles['services']['urfilter'] | default(false) }}"
+urfilter_repo: "a3974892-cmd/Muse-UR"
+urfilter_ref: "main"
+urfilter_install_dir: "/opt/urfilter"
+urfilter_data_dir: "/var/lib/urfilter"
+urfilter_user: "urfilter"
+urfilter_group: "urfilter"
+urfilter_port: 18789
+urfilter_agent_port: 18790
+urfilter_serve_port: 443
+urfilter_funnel_port: 8443
+urfilter_admin_password: ""
+urfilter_force_password_reset: false
+urfilter_max_accounts: 3
+urfilter_daily_attempt_limit: 0
+urfilter_agent_rate_limit_per_minute: 60
+urfilter_agent_cors_origins: ""
+urfilter_push_service: ""
+urfilter_push_key: ""
+urfilter_defaults_file: "/etc/default/urfilter"
+urfilter_service_name: "urfilter"
+urfilter_fact_path: "/etc/ansible/facts.d/urfilter.fact"
+urfilter_preserve_state_on_rollback: true
+urfilter_download_environment: "{{ {
+  'http_proxy': proxy_http,
+  'https_proxy': proxy_https,
+  'HTTP_PROXY': proxy_http,
+  'HTTPS_PROXY': proxy_https
+} if proxy_enabled | default(false) | bool else {} }}"

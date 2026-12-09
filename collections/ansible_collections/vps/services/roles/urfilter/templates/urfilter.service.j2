@@ -1,0 +1,27 @@
+# URFilter service (managed by AuroraOps)
+[Unit]
+Description=URFilter Residential IP Screening Service
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User={{ urfilter_user }}
+Group={{ urfilter_group }}
+WorkingDirectory={{ urfilter_install_dir }}
+EnvironmentFile=-{{ urfilter_defaults_file }}
+Environment=PYTHONUNBUFFERED=1
+ExecStart={{ urfilter_install_dir }}/venv/bin/python -m app.main --server --port {{ urfilter_port }} --data-dir {{ urfilter_data_dir }}
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ urfilter_data_dir }}
+
+[Install]
+WantedBy=multi-user.target

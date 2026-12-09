@@ -23,6 +23,22 @@
     - phase2
     - services
     - easytier
+  - name: 验证 services.cliproxyapi
+    include_role:
+      name: vps.services.cliproxyapi
+      tasks_from: verify
+      apply:
+        tags:
+        - verify
+        - phase3
+        - services
+        - cliproxyapi
+    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+    tags:
+    - verify
+    - phase3
+    - services
+    - cliproxyapi
   - name: 验证 services.cloudflared
     include_role:
       name: vps.services.cloudflared
@@ -174,6 +190,22 @@
     - qmd_links
     - qmd_verify
     - qmd_rollback
+  - name: 验证 services.singbox
+    include_role:
+      name: vps.services.singbox
+      tasks_from: verify
+      apply:
+        tags:
+        - verify
+        - phase3
+        - services
+        - singbox
+    when: auroraops_roles['services']['singbox'] | default(true) | bool
+    tags:
+    - verify
+    - phase3
+    - services
+    - singbox
   - name: 验证 services.tailscale
     include_role:
       name: vps.services.tailscale
@@ -246,22 +278,22 @@
     - nginx_cfip
     - nginx_logrotate
     - nginx_config
-  - name: 验证 services.cliproxyapi
+  - name: 验证 services.urfilter
     include_role:
-      name: vps.services.cliproxyapi
+      name: vps.services.urfilter
       tasks_from: verify
       apply:
         tags:
         - verify
-        - phase5
+        - phase4
         - services
-        - cliproxyapi
-    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+        - urfilter
+    when: auroraops_roles['services']['urfilter'] | default(true) | bool
     tags:
     - verify
-    - phase5
+    - phase4
     - services
-    - cliproxyapi
+    - urfilter
   - name: 验证 services.container_deployer
     include_role:
       name: vps.services.container_deployer
@@ -323,7 +355,5 @@
     - shellcrash
     - optimizer
     - manifest
-  # Deliberately not gated on the capability flag. The flag is the input, and
-  # what verify has to judge is whether the host matches it -- in both
-  # directions. Gating here meant a retired host was never checked at all, so
-  # the only way to learn the artifacts were still installed was to go and look.
+  vars_files:
+  - ../../secrets/vault.yml

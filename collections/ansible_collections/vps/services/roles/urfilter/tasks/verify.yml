@@ -1,0 +1,44 @@
+---
+- name: Check URFilter systemd service status
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ urfilter_service_name }}.service"
+  register: urfilter_service_status
+  when: urfilter_enabled | bool
+  tags: [verify, services, urfilter, urfilter_verify, phase4]
+
+- name: Assert URFilter service is active and enabled
+  ansible.builtin.assert:
+    that:
+      - urfilter_service_status.status.ActiveState == 'active'
+      - urfilter_service_status.status.UnitFileState == 'enabled'
+    fail_msg: "URFilter service is not active and enabled"
+  when: urfilter_enabled | bool
+  tags: [verify, services, urfilter, urfilter_verify, phase4]
+
+- name: Verify URFilter admin and agent loopback endpoints
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    status_code: [200, 302, 307]
+    timeout: 5
+  loop:
+    - "http://127.0.0.1:{{ urfilter_port }}/"
+    - "http://127.0.0.1:{{ urfilter_agent_port }}/app/"
+  when: urfilter_enabled | bool
+  tags: [verify, services, urfilter, urfilter_verify, phase4]
+
+- name: Check Tailscale serve status includes URFilter
+  become: true
+  ansible.builtin.command: tailscale serve status
+  register: urfilter_verify_serve
+  changed_when: false
+  when: urfilter_enabled | bool
+  tags: [verify, services, urfilter, urfilter_verify, phase4]
+
+- name: Assert Tailscale serve routes to URFilter
+  ansible.builtin.assert:
+    that:
+      - "('127.0.0.1:' ~ (urfilter_port | string)) in urfilter_verify_serve.stdout"
+    fail_msg: "Tailscale serve is not configured for URFilter"
+  when: urfilter_enabled | bool
+  tags: [verify, services, urfilter, urfilter_verify, phase4]

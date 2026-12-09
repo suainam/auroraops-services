@@ -1,0 +1,32 @@
+---
+- name: Stop and disable URFilter service
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ urfilter_service_name }}.service"
+    state: stopped
+    enabled: false
+  failed_when: false
+  tags: [rollback, services, urfilter, urfilter_rollback, phase4]
+
+- name: Disable Tailscale funnel and serve for URFilter
+  become: true
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - "tailscale funnel --https={{ urfilter_funnel_port }} off"
+    - "tailscale serve --https={{ urfilter_serve_port }} off"
+  failed_when: false
+  tags: [rollback, services, urfilter, urfilter_rollback, phase4]
+
+- name: Preserve URFilter state on rollback
+  ansible.builtin.debug:
+    msg: "URFilter service stopped; data directory {{ urfilter_data_dir }} preserved"
+  when: urfilter_preserve_state_on_rollback | bool
+  tags: [rollback, services, urfilter, urfilter_rollback, phase4]
+
+- name: Remove URFilter state when preserve is disabled
+  become: true
+  ansible.builtin.file:
+    path: "{{ urfilter_data_dir }}"
+    state: absent
+  when: not (urfilter_preserve_state_on_rollback | bool)
+  tags: [rollback, services, urfilter, urfilter_rollback, phase4]

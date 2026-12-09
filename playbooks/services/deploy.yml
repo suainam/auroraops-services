@@ -23,6 +23,22 @@
     - phase2
     - services
     - easytier
+  - name: 部署 services.cliproxyapi
+    include_role:
+      name: vps.services.cliproxyapi
+      tasks_from: main
+      apply:
+        tags:
+        - deploy
+        - phase3
+        - services
+        - cliproxyapi
+    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+    tags:
+    - deploy
+    - phase3
+    - services
+    - cliproxyapi
   - name: 部署 services.cloudflared
     include_role:
       name: vps.services.cloudflared
@@ -174,6 +190,22 @@
     - qmd_links
     - qmd_verify
     - qmd_rollback
+  - name: 部署 services.singbox
+    include_role:
+      name: vps.services.singbox
+      tasks_from: main
+      apply:
+        tags:
+        - deploy
+        - phase3
+        - services
+        - singbox
+    when: auroraops_roles['services']['singbox'] | default(true) | bool
+    tags:
+    - deploy
+    - phase3
+    - services
+    - singbox
   - name: 部署 services.tailscale
     include_role:
       name: vps.services.tailscale
@@ -246,22 +278,22 @@
     - nginx_cfip
     - nginx_logrotate
     - nginx_config
-  - name: 部署 services.cliproxyapi
+  - name: 部署 services.urfilter
     include_role:
-      name: vps.services.cliproxyapi
+      name: vps.services.urfilter
       tasks_from: main
       apply:
         tags:
         - deploy
-        - phase5
+        - phase4
         - services
-        - cliproxyapi
-    when: auroraops_roles['services']['cliproxyapi'] | default(true) | bool
+        - urfilter
+    when: auroraops_roles['services']['urfilter'] | default(true) | bool
     tags:
     - deploy
-    - phase5
+    - phase4
     - services
-    - cliproxyapi
+    - urfilter
   - name: 部署 services.container_deployer
     include_role:
       name: vps.services.container_deployer
@@ -323,10 +355,5 @@
     - shellcrash
     - optimizer
     - manifest
-  # Deliberately not gated on the capability flag. The flag selects between two
-  # outcomes inside the role, and both are work: deploy when on, retire when
-  # off. Gating the include on the flag meant the second outcome had no way to
-  # happen, which is how a capability was declared retired while its timers went
-  # on rewriting the sing-box configuration every 30 minutes. Note also that the
-  # old gate defaulted to `true` when the key was absent, so deleting the line
-  # from host_vars would have kept the capability on.
+  vars_files:
+  - ../../secrets/vault.yml

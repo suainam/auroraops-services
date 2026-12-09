@@ -87,6 +87,7 @@ ROLE_PHASE_MAP = {
     'certbot': 'phase4',
     'nginx': 'phase4',
     'postgresql': 'phase4',
+    'urfilter': 'phase4',
 
     # Phase 5: Applications (业务应用) - 对应 domain: services, applications
     'application_service': 'phase5',
