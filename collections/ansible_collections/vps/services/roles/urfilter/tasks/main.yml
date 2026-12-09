@@ -260,6 +260,7 @@
 - name: Configure Tailscale serve (HTTPS 443 -> 127.0.0.1:{{ urfilter_port }})
   become: true
   ansible.builtin.command: "tailscale serve --bg --https={{ urfilter_serve_port }} http://127.0.0.1:{{ urfilter_port }}"
+  changed_when: true
   when:
     - urfilter_enabled | bool
     - not ansible_check_mode
@@ -281,6 +282,7 @@
   become: true
   ansible.builtin.command: "timeout 10 tailscale funnel --bg --https={{ urfilter_funnel_port }} http://127.0.0.1:{{ urfilter_agent_port }}"
   register: urfilter_funnel_cmd
+  changed_when: urfilter_funnel_cmd.rc == 0
   failed_when: false
   when:
     - urfilter_enabled | bool

@@ -23,9 +23,4 @@ urfilter_defaults_file: "/etc/default/urfilter"
 urfilter_service_name: "urfilter"
 urfilter_fact_path: "/etc/ansible/facts.d/urfilter.fact"
 urfilter_preserve_state_on_rollback: true
-urfilter_download_environment: "{{ {
-  'http_proxy': proxy_http,
-  'https_proxy': proxy_https,
-  'HTTP_PROXY': proxy_http,
-  'HTTPS_PROXY': proxy_https
-} if proxy_enabled | default(false) | bool else {} }}"
+urfilter_download_environment: "{{ {'http_proxy': proxy_http, 'https_proxy': proxy_https, 'HTTP_PROXY': proxy_http, 'HTTPS_PROXY': proxy_https} if proxy_enabled | default(false) | bool else {} }}"

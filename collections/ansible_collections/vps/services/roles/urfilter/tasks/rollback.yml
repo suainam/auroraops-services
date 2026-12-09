@@ -14,6 +14,7 @@
   loop:
     - "tailscale funnel --https={{ urfilter_funnel_port }} off"
     - "tailscale serve --https={{ urfilter_serve_port }} off"
+  changed_when: true
   failed_when: false
   tags: [rollback, services, urfilter, urfilter_rollback, phase4]
 
