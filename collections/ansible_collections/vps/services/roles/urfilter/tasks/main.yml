@@ -272,7 +272,7 @@
       if len(existing) < len(keys):
           for k in keys:
               try:
-                  accounts.add_with_api_key(store, k, existing)
+                  accounts.add_with_api_key(store, k, len(existing))
                   existing = store.list_accounts()
                   changed = True
               except ValueError:
