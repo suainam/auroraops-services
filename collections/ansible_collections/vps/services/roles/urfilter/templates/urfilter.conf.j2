@@ -1,0 +1,11 @@
+# URFilter configuration (managed by AuroraOps)
+MAX_ACCOUNTS={{ urfilter_max_accounts }}
+DAILY_ATTEMPT_LIMIT={{ urfilter_daily_attempt_limit }}
+AGENT_RATE_LIMIT_PER_MINUTE={{ urfilter_agent_rate_limit_per_minute }}
+{% if urfilter_agent_cors_origins | length > 0 %}
+AGENT_CORS_ORIGINS={{ urfilter_agent_cors_origins }}
+{% endif %}
+{% if urfilter_push_service | length > 0 %}
+PUSH_SERVICE={{ urfilter_push_service }}
+PUSH_KEY={{ urfilter_push_key }}
+{% endif %}

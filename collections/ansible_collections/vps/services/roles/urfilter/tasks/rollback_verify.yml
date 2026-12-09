@@ -1,0 +1,32 @@
+---
+- name: Check URFilter service status after rollback
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ urfilter_service_name }}.service"
+  register: urfilter_rollback_status
+  failed_when: false
+  tags: [rollback_verify, services, urfilter, urfilter_rollback_verify, phase4]
+
+- name: Assert URFilter service is stopped and disabled
+  ansible.builtin.assert:
+    that:
+      - urfilter_rollback_status.status.ActiveState | default('inactive') != 'active'
+      - urfilter_rollback_status.status.UnitFileState | default('disabled') != 'enabled'
+    fail_msg: "URFilter service remains active or enabled after rollback"
+  tags: [rollback_verify, services, urfilter, urfilter_rollback_verify, phase4]
+
+- name: Check preserved URFilter data directory
+  become: true
+  ansible.builtin.stat:
+    path: "{{ urfilter_data_dir }}"
+  register: urfilter_rollback_data
+  when: urfilter_preserve_state_on_rollback | bool
+  tags: [rollback_verify, services, urfilter, urfilter_rollback_verify, phase4]
+
+- name: Assert preserved URFilter data directory exists
+  ansible.builtin.assert:
+    that:
+      - urfilter_rollback_data.stat.exists
+    fail_msg: "URFilter data directory was not preserved"
+  when: urfilter_preserve_state_on_rollback | bool
+  tags: [rollback_verify, services, urfilter, urfilter_rollback_verify, phase4]

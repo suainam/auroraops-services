@@ -1,0 +1,394 @@
+---
+- name: Validate URFilter platform
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+      - ansible_service_mgr == 'systemd'
+      - ansible_python.version.major | int == 3
+      - ansible_python.version.minor | int >= 10
+    fail_msg: "vps.services.urfilter supports Debian/systemd with Python >= 3.10"
+  when: urfilter_enabled | bool
+  tags: [deploy, services, urfilter, urfilter_preflight, phase4]
+
+- name: Ensure URFilter system dependencies are installed
+  become: true
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - curl
+      - ca-certificates
+      - git
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Ensure URFilter group exists
+  become: true
+  ansible.builtin.group:
+    name: "{{ urfilter_group }}"
+    system: true
+    state: present
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Ensure URFilter user exists
+  become: true
+  ansible.builtin.user:
+    name: "{{ urfilter_user }}"
+    group: "{{ urfilter_group }}"
+    home: "{{ urfilter_data_dir }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    system: true
+    state: present
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Ensure URFilter data and install directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ urfilter_data_dir }}", owner: "{{ urfilter_user }}", group: "{{ urfilter_group }}", mode: "0750" }
+    - { path: "{{ urfilter_install_dir }}", owner: "root", group: "root", mode: "0755" }
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Clone or update Muse-UR repository
+  become: true
+  ansible.builtin.git:
+    repo: "https://github.com/{{ urfilter_repo }}.git"
+    dest: "{{ urfilter_install_dir }}"
+    version: "{{ urfilter_ref }}"
+    force: true
+  environment: "{{ urfilter_download_environment }}"
+  register: urfilter_git_sync
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Ensure URFilter virtualenv and Python dependencies are installed
+  become: true
+  ansible.builtin.pip:
+    requirements: "{{ urfilter_install_dir }}/requirements-server.txt"
+    virtualenv: "{{ urfilter_install_dir }}/venv"
+    virtualenv_command: python3 -m venv
+    extra_args: "--only-binary=:all:"
+  environment: "{{ urfilter_download_environment }}"
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_install, phase4]
+
+- name: Read Tailscale DNS name for URFilter public URL
+  become: true
+  ansible.builtin.command: tailscale status --json
+  register: urfilter_ts_status
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Resolve URFilter public URL
+  ansible.builtin.set_fact:
+    urfilter_resolved_public_url: >-
+      {{ ('https://' ~ (((urfilter_ts_status.stdout | from_json).Self.DNSName | default('')) | trim('.')))
+         if (urfilter_ts_status.rc | default(1) == 0 and ((urfilter_ts_status.stdout | from_json).Self.DNSName | default('') | length > 0))
+         else '' }}
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Write URFilter environment defaults file
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ urfilter_defaults_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # URFilter environment (managed by AuroraOps)
+      {% if urfilter_resolved_public_url | default('') | length > 0 %}
+      URFILTER_PUBLIC_URL={{ urfilter_resolved_public_url }}
+      {% endif %}
+  notify: Restart urfilter
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Render URFilter runtime configuration
+  become: true
+  ansible.builtin.template:
+    src: urfilter.conf.j2
+    dest: "{{ urfilter_data_dir }}/urfilter.conf"
+    owner: "{{ urfilter_user }}"
+    group: "{{ urfilter_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart urfilter
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Install URFilter CLI wrapper
+  become: true
+  ansible.builtin.copy:
+    src: "{{ urfilter_install_dir }}/scripts/urfilter-cli.sh"
+    dest: /usr/local/bin/urfilter
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Install URFilter systemd unit
+  become: true
+  ansible.builtin.template:
+    src: urfilter.service.j2
+    dest: "/etc/systemd/system/{{ urfilter_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart urfilter
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_service, phase4]
+
+- name: Initialize URFilter admin password when unset
+  become: true
+  ansible.builtin.command:
+    argv:
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
+      - -c
+      - 'cd "$URFILTER_INSTALL_DIR" && exec "$URFILTER_INSTALL_DIR/venv/bin/python" -'
+    stdin: |
+      import os
+      from app import config, security
+      from app.store import Store
+      config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
+      config.ensure_data_dir()
+      security.ensure_master_key()
+      store = Store()
+      if not store.has_password() or os.environ.get("URFILTER_FORCE_PW") == "1":
+          store.set_password_hash(security.hash_password(os.environ["URFILTER_PW"]))
+          print("CHANGED")
+      else:
+          print("OK")
+  environment:
+    URFILTER_INSTALL_DIR: "{{ urfilter_install_dir }}"
+    URFILTER_DATA_DIR: "{{ urfilter_data_dir }}"
+    URFILTER_PW: "{{ urfilter_admin_password }}"
+    URFILTER_FORCE_PW: "{{ '1' if urfilter_force_password_reset | bool else '0' }}"
+  register: urfilter_pw_init
+  changed_when: "'CHANGED' in urfilter_pw_init.stdout"
+  no_log: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_admin_password | length > 0
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Ensure URFilter service is enabled and started
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ urfilter_service_name }}.service"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_service, phase4]
+
+- name: Ensure URFilter agent token exists
+  become: true
+  ansible.builtin.command:
+    argv:
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
+      - -c
+      - "cd '{{ urfilter_install_dir }}' && URFILTER_DATA_DIR='{{ urfilter_data_dir }}' '{{ urfilter_install_dir }}/venv/bin/python' -m app.main --data-dir '{{ urfilter_data_dir }}' --ensure-agent-token"
+  register: urfilter_token_ensure
+  changed_when: false
+  no_log: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Seed URnetwork API keys into URFilter
+  become: true
+  ansible.builtin.command:
+    argv:
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
+      - -c
+      - 'cd "$URFILTER_INSTALL_DIR" && exec "$URFILTER_INSTALL_DIR/venv/bin/python" -'
+    stdin: |
+      import json, os
+      from app import accounts, config, security
+      from app.store import Store
+      config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
+      config.ensure_data_dir()
+      config.load_server_config()
+      security.ensure_master_key()
+      store = Store()
+      keys = [k for k in json.loads(os.environ["URFILTER_KEYS_JSON"]) if k]
+      existing = store.list_accounts()
+      changed = False
+      if len(existing) < len(keys):
+          for k in keys:
+              try:
+                  accounts.add_with_api_key(store, k, len(existing))
+                  existing = store.list_accounts()
+                  changed = True
+              except ValueError:
+                  pass
+      print("CHANGED" if changed else "OK")
+  environment:
+    URFILTER_INSTALL_DIR: "{{ urfilter_install_dir }}"
+    URFILTER_DATA_DIR: "{{ urfilter_data_dir }}"
+    URFILTER_KEYS_JSON: "{{ urfilter_urnetwork_keys | to_json }}"
+  register: urfilter_seed_keys
+  changed_when: "'CHANGED' in urfilter_seed_keys.stdout"
+  no_log: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_urnetwork_keys | length > 0
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Check Tailscale serve status for URFilter
+  become: true
+  ansible.builtin.command: tailscale serve status
+  register: urfilter_serve_status
+  changed_when: false
+  failed_when: false
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Configure Tailscale serve (HTTPS 443 -> 127.0.0.1:{{ urfilter_port }})
+  become: true
+  ansible.builtin.command: "timeout 10 tailscale serve --bg --https={{ urfilter_serve_port }} http://127.0.0.1:{{ urfilter_port }}"
+  register: urfilter_serve_cmd
+  changed_when: urfilter_serve_cmd.rc == 0
+  failed_when: false
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - "('127.0.0.1:' ~ (urfilter_port | string)) not in (urfilter_serve_status.stdout | default(''))"
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Warn if Tailscale serve requires tailnet approval
+  ansible.builtin.debug:
+    msg: >-
+      Tailscale Serve on {{ urfilter_serve_port }} was not enabled automatically (rc={{ urfilter_serve_cmd.rc }}).
+      {{ urfilter_serve_cmd.stdout | default('') }} {{ urfilter_serve_cmd.stderr | default('') }}
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_serve_cmd is defined
+    - not (urfilter_serve_cmd.skipped | default(false))
+    - urfilter_serve_cmd.rc | default(0) != 0
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Check Tailscale funnel status for URFilter
+  become: true
+  ansible.builtin.command: tailscale funnel status
+  register: urfilter_funnel_status
+  changed_when: false
+  failed_when: false
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Configure Tailscale funnel (HTTPS 8443 -> 127.0.0.1:{{ urfilter_agent_port }})
+  become: true
+  ansible.builtin.command: "timeout 10 tailscale funnel --bg --https={{ urfilter_funnel_port }} http://127.0.0.1:{{ urfilter_agent_port }}"
+  register: urfilter_funnel_cmd
+  changed_when: urfilter_funnel_cmd.rc == 0
+  failed_when: false
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - "('127.0.0.1:' ~ (urfilter_agent_port | string)) not in (urfilter_funnel_status.stdout | default(''))"
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Warn if Tailscale funnel requires interactive tailnet approval
+  ansible.builtin.debug:
+    msg: >-
+      Tailscale Funnel on {{ urfilter_funnel_port }} was not enabled automatically (rc={{ urfilter_funnel_cmd.rc }}).
+      Approve Funnel in Tailscale admin or run: tailscale funnel --bg --https={{ urfilter_funnel_port }} http://127.0.0.1:{{ urfilter_agent_port }}
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_funnel_cmd is defined
+    - not (urfilter_funnel_cmd.skipped | default(false))
+    - urfilter_funnel_cmd.rc | default(0) != 0
+  tags: [deploy, services, urfilter, urfilter_tailscale, phase4]
+
+- name: Persist URFilter rollback baseline
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ urfilter_fact_path }}"
+    mode: "0644"
+    content: >-
+      {{ {
+        'auroraops_managed': true,
+        'version': 1,
+        'install_dir': urfilter_install_dir,
+        'data_dir': urfilter_data_dir,
+        'preserve_state': urfilter_preserve_state_on_rollback | bool
+      } | to_nice_json }}
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Stop and disable URFilter when disabled
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ urfilter_service_name }}.service"
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (urfilter_enabled | bool)
+    - not ansible_check_mode
+  tags: [deploy, services, urfilter, phase4]
