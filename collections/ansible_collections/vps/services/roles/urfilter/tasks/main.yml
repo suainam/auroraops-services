@@ -182,14 +182,16 @@
 
 - name: Initialize URFilter admin password when unset
   become: true
-  become_user: "{{ urfilter_user }}"
   ansible.builtin.command:
     argv:
-      - "{{ urfilter_install_dir }}/venv/bin/python"
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
       - -c
       - |
-        import os, sys
-        sys.path.insert(0, os.environ["URFILTER_INSTALL_DIR"])
+        cd "$URFILTER_INSTALL_DIR" && "$URFILTER_INSTALL_DIR/venv/bin/python" -c '
+        import os
         from app import config, security
         from app.store import Store
         config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
@@ -200,6 +202,7 @@
             print("CHANGED")
         else:
             print("OK")
+        '
   environment:
     URFILTER_INSTALL_DIR: "{{ urfilter_install_dir }}"
     URFILTER_DATA_DIR: "{{ urfilter_data_dir }}"
@@ -228,16 +231,14 @@
 
 - name: Ensure URFilter agent token exists
   become: true
-  become_user: "{{ urfilter_user }}"
   ansible.builtin.command:
     argv:
-      - "{{ urfilter_install_dir }}/venv/bin/python"
-      - -m
-      - app.main
-      - --data-dir
-      - "{{ urfilter_data_dir }}"
-      - --ensure-agent-token
-    chdir: "{{ urfilter_install_dir }}"
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
+      - -c
+      - "cd '{{ urfilter_install_dir }}' && URFILTER_DATA_DIR='{{ urfilter_data_dir }}' '{{ urfilter_install_dir }}/venv/bin/python' -m app.main --data-dir '{{ urfilter_data_dir }}' --ensure-agent-token"
   register: urfilter_token_ensure
   changed_when: false
   no_log: true
