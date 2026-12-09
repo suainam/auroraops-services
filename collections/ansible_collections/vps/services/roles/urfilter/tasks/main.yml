@@ -111,7 +111,7 @@
 - name: Resolve URFilter public URL
   ansible.builtin.set_fact:
     urfilter_resolved_public_url: >-
-      {{ ('https://' ~ (((urfilter_ts_status.stdout | from_json).Self.DNSName | default('')) | regex_replace('\\.$', '')))
+      {{ ('https://' ~ (((urfilter_ts_status.stdout | from_json).Self.DNSName | default('')) | trim('.')))
          if (urfilter_ts_status.rc | default(1) == 0 and ((urfilter_ts_status.stdout | from_json).Self.DNSName | default('') | length > 0))
          else '' }}
   when:
