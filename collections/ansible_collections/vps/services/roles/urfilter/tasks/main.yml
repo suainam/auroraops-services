@@ -189,20 +189,20 @@
       - /bin/sh
       - "{{ urfilter_user }}"
       - -c
-      - |
-        cd "$URFILTER_INSTALL_DIR" && "$URFILTER_INSTALL_DIR/venv/bin/python" -c '
-        import os
-        from app import config, security
-        from app.store import Store
-        config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
-        config.ensure_data_dir()
-        store = Store()
-        if not store.has_password() or os.environ.get("URFILTER_FORCE_PW") == "1":
-            store.set_password_hash(security.hash_password(os.environ["URFILTER_PW"]))
-            print("CHANGED")
-        else:
-            print("OK")
-        '
+      - 'cd "$URFILTER_INSTALL_DIR" && exec "$URFILTER_INSTALL_DIR/venv/bin/python" -'
+    stdin: |
+      import os
+      from app import config, security
+      from app.store import Store
+      config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
+      config.ensure_data_dir()
+      security.ensure_master_key()
+      store = Store()
+      if not store.has_password() or os.environ.get("URFILTER_FORCE_PW") == "1":
+          store.set_password_hash(security.hash_password(os.environ["URFILTER_PW"]))
+          print("CHANGED")
+      else:
+          print("OK")
   environment:
     URFILTER_INSTALL_DIR: "{{ urfilter_install_dir }}"
     URFILTER_DATA_DIR: "{{ urfilter_data_dir }}"
@@ -245,6 +245,50 @@
   when:
     - urfilter_enabled | bool
     - not ansible_check_mode
+  tags: [deploy, services, urfilter, urfilter_config, phase4]
+
+- name: Seed URnetwork API keys into URFilter
+  become: true
+  ansible.builtin.command:
+    argv:
+      - su
+      - -s
+      - /bin/sh
+      - "{{ urfilter_user }}"
+      - -c
+      - 'cd "$URFILTER_INSTALL_DIR" && exec "$URFILTER_INSTALL_DIR/venv/bin/python" -'
+    stdin: |
+      import json, os
+      from app import accounts, config, security
+      from app.store import Store
+      config.apply_overrides(data_dir=os.environ["URFILTER_DATA_DIR"], server_mode=True)
+      config.ensure_data_dir()
+      config.load_server_config()
+      security.ensure_master_key()
+      store = Store()
+      keys = [k for k in json.loads(os.environ["URFILTER_KEYS_JSON"]) if k]
+      existing = store.list_accounts()
+      changed = False
+      if len(existing) < len(keys):
+          for k in keys:
+              try:
+                  accounts.add_with_api_key(store, k, existing)
+                  existing = store.list_accounts()
+                  changed = True
+              except ValueError:
+                  pass
+      print("CHANGED" if changed else "OK")
+  environment:
+    URFILTER_INSTALL_DIR: "{{ urfilter_install_dir }}"
+    URFILTER_DATA_DIR: "{{ urfilter_data_dir }}"
+    URFILTER_KEYS_JSON: "{{ urfilter_urnetwork_keys | to_json }}"
+  register: urfilter_seed_keys
+  changed_when: "'CHANGED' in urfilter_seed_keys.stdout"
+  no_log: true
+  when:
+    - urfilter_enabled | bool
+    - not ansible_check_mode
+    - urfilter_urnetwork_keys | length > 0
   tags: [deploy, services, urfilter, urfilter_config, phase4]
 
 - name: Check Tailscale serve status for URFilter

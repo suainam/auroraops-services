@@ -13,6 +13,7 @@ urfilter_serve_port: 443
 urfilter_funnel_port: 8443
 urfilter_admin_password: ""
 urfilter_force_password_reset: false
+urfilter_urnetwork_keys: []
 urfilter_max_accounts: 3
 urfilter_daily_attempt_limit: 0
 urfilter_agent_rate_limit_per_minute: 60
