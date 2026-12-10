@@ -1,0 +1,36 @@
+---
+- name: Resolve Tailscale service manager for preflight
+  ansible.builtin.set_fact:
+    tailscale_service_manager: >-
+      {{ 'openrc' if (ansible_facts.os_family | default(ansible_os_family | default(''))) == 'Alpine'
+         else (ansible_service_mgr | default('systemd')) }}
+  tags: [deploy, services, tailscale, tailscale_preflight, phase3]
+- name: Validate Tailscale platform support
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family in ['Debian', 'Alpine']
+      - tailscale_service_manager in ['systemd', 'openrc']
+    fail_msg: "Tailscale pilot supports Debian/systemd and Alpine/OpenRC only"
+  when: tailscale_enabled | bool
+  tags: [deploy, services, tailscale, tailscale_preflight, phase3]
+
+- name: Validate Tailscale authentication contract
+  ansible.builtin.assert:
+    that:
+      - tailscale_hostname | length > 0
+      - tailscale_auth_key | length > 0
+    fail_msg: >-
+      Tailscale requires an explicit hostname and a Vault-provided auth key.
+      Interactive browser login is not part of the managed lifecycle.
+  no_log: true
+  when: tailscale_enabled | bool
+  tags: [deploy, services, tailscale, tailscale_preflight, phase3]
+
+- name: Assert Tailscale package source exists on Debian
+  ansible.builtin.assert:
+    that: ansible_os_family != 'Debian' or tailscale_apt_repo_configured | bool
+    fail_msg: >-
+      Tailscale requires its signed apt repository on Debian. Configure
+      tailscale_apt_repo_configured together with the keyring and list paths.
+  when: tailscale_enabled | bool
+  tags: [deploy, services, tailscale, tailscale_preflight, phase3]
