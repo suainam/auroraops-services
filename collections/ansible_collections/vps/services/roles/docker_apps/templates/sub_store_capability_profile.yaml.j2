@@ -53,6 +53,7 @@ proxies: []
 {% set cloady_groups = namespace(items=[]) %}
 {% set nat_japan_sources = ['source-jp3-resi'] | select('in', nat_src.items) | list %}
 {% set nat_us_sources = ['source-us66-resi', 'source-us816-resi'] | select('in', nat_src.items) | list %}
+{% set nat_us_residential_sources = ['source-us816-resi'] | select('in', nat_src.items) | list %}
 {% set nat_direct_sources = nat_japan_sources + nat_us_sources %}
 {% for region in ['use1', 'usw1', 'eu1'] if ('source-cloady-' ~ region) in nat_src.items %}
 {%- set cloady_groups.items = cloady_groups.items + [('source-cloady-' ~ region, '[NAT] Cloady ' ~ (region | upper) ~ ' 高可用')] %}
@@ -77,10 +78,10 @@ proxy-groups:
     proxies: ["🇺🇸 US家宽", "USAI静态", "🇺🇸 US · AI", "🇯🇵 JP · AI", "🇸🇬 SG · AI", "🇹🇼 TW · AI"]
   - name: "🇺🇸 US家宽"
     type: fallback
-{% if nat_us_sources %}
-    use: {{ nat_us_sources | to_json }}
+{% if nat_us_residential_sources %}
+    use: {{ nat_us_residential_sources | to_json }}
     empty-fallback: REJECT
-    filter: "(?i)\\[NAT\\] US(?:66|816)-"
+    filter: "(?i)^(?!.*送中).*\\[NAT\\] US(?:66|816)-"
 {% else %}
     proxies: [REJECT]
 {% endif %}
