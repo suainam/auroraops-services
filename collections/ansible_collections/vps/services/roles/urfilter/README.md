@@ -2,6 +2,15 @@
 
 Deploys and manages [Muse-UR / URFilter](https://github.com/a3974892-cmd/Muse-UR) on Debian/systemd hosts alongside `vps.services.tailscale`.
 
+## Dependencies
+
+- Requires `vps.services.tailscale` to be converged and online on Debian/systemd hosts before enabling `serve`/`funnel`.
+
+## Internal Logic
+
+### Lifecycle & Exposure
+- Installs the `urfilter` binary and systemd unit, initializes admin password and `urnetwork` API keys via stdin when unconfigured, and binds local loopback ports with `tailscale serve`/`funnel` exposure.
+
 ## Contract
 
 - `urfilter_enabled` controls installation, systemd service, and Tailscale `serve`/`funnel` exposure.
