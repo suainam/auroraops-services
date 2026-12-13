@@ -53,8 +53,9 @@ proxies: []
 {% set cloady_groups = namespace(items=[]) %}
 {% set nat_japan_sources = ['source-jp3-resi'] | select('in', nat_src.items) | list %}
 {% set nat_us_sources = ['source-us66-resi', 'source-us816-resi'] | select('in', nat_src.items) | list %}
+{% set nat_hk_sources = ['source-hk36-resi'] | select('in', nat_src.items) | list %}
 {% set nat_us_residential_sources = ['source-us816-resi'] | select('in', nat_src.items) | list %}
-{% set nat_direct_sources = nat_japan_sources + nat_us_sources %}
+{% set nat_direct_sources = nat_japan_sources + nat_us_sources + nat_hk_sources %}
 {% for region in ['use1', 'usw1', 'eu1'] if ('source-cloady-' ~ region) in nat_src.items %}
 {%- set cloady_groups.items = cloady_groups.items + [('source-cloady-' ~ region, '[NAT] Cloady ' ~ (region | upper) ~ ' 高可用')] %}
 {% endfor %}
@@ -116,7 +117,7 @@ proxy-groups:
 {% endif %}
     use: {{ nat_direct_sources | to_json }}
     empty-fallback: REJECT
-    filter: {{ '(?i)\\[NAT\\] (?:JP3-[^-]+-Vless-[^-]+-JP|US(?:816|66)-[^-]+-(?:Vless|Hy2)-[^-]+-US|Cloady (?:USE1|USW1|EU1) 高可用)$' | to_json }}
+    filter: {{ '(?i)\\[NAT\\] (?:JP3-[^-]+-Vless-[^-]+-JP|US(?:816|66)-[^-]+-(?:Vless|Hy2)-[^-]+-US|HK36-[^-]+-Vless-[^-]+-(?:HK|JP)|Cloady (?:USE1|USW1|EU1) 高可用)$' | to_json }}
 {% for source, group in cloady_groups.items %}
   - name: {{ group | to_json }}
     type: fallback
