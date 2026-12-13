@@ -15,6 +15,34 @@
   when: tailscale_enabled | bool
   tags: [deploy, services, tailscale, tailscale_preflight, phase3]
 
+- name: Install Tailscale GPG keyring on Debian
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ tailscale_apt_repo_key_url }}"
+    dest: "{{ tailscale_repo_keyring }}"
+    mode: "0644"
+  environment: "{{ tailscale_download_environment }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_apt_repo_configured | bool
+    - ansible_os_family == 'Debian'
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_install, phase3]
+
+- name: Install Tailscale apt source on Debian
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ tailscale_apt_repo_list_url }}"
+    dest: "{{ tailscale_repo_list }}"
+    mode: "0644"
+  environment: "{{ tailscale_download_environment }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_apt_repo_configured | bool
+    - ansible_os_family == 'Debian'
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_install, phase3]
+
 - name: Install Tailscale package on Debian
   become: true
   ansible.builtin.apt:
@@ -64,18 +92,47 @@
     - not ansible_check_mode
   tags: [deploy, services, tailscale, tailscale_service, phase3]
 
+- name: Ensure Tailscale auth key directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ tailscale_auth_key_path | dirname }}"
+    state: directory
+    mode: "0700"
+    owner: root
+    group: root
+  when:
+    - tailscale_enabled | bool
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_config, phase3]
+
+- name: Write Tailscale auth key to a managed file
+  become: true
+  ansible.builtin.copy:
+    content: "{{ tailscale_auth_key }}"
+    dest: "{{ tailscale_auth_key_path }}"
+    mode: "0600"
+    owner: root
+    group: root
+  no_log: true
+  when:
+    - tailscale_enabled | bool
+    - tailscale_auth_key | length > 0
+    - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_config, phase3]
+
 - name: Build Tailscale configuration arguments
   ansible.builtin.set_fact:
-    tailscale_up_args: >-
-      {{ ['up', '--hostname=' ~ tailscale_hostname]
-         + (['--auth-key=' ~ tailscale_auth_key] if tailscale_auth_key | length > 0 else [])
-         + (['--advertise-tags=' ~ (tailscale_tags | join(','))] if tailscale_tags | length > 0 else [])
-         + (['--advertise-routes=' ~ (tailscale_advertise_routes | join(','))] if tailscale_advertise_routes | length > 0 else [])
-         + (['--accept-routes'] if tailscale_accept_routes | bool else [])
-         + (['--ssh'] if tailscale_ssh_enabled | bool else [])
-         + (['--advertise-exit-node'] if tailscale_exit_node | bool else [])
-         + (['--stateful-filtering'] if tailscale_stateful_filtering | bool else [])
-         + tailscale_extra_up_args }}
+    tailscale_up_args: "{{
+        ['tailscale', 'up', '--hostname=' ~ tailscale_hostname, '--timeout=' ~ tailscale_up_timeout]
+        + (['--auth-key=file:' ~ tailscale_auth_key_path] if tailscale_auth_key | length > 0 else [])
+        + (['--advertise-tags=' ~ (tailscale_tags | join(','))] if tailscale_tags | length > 0 else [])
+        + (['--advertise-routes=' ~ (tailscale_advertise_routes | join(','))] if tailscale_advertise_routes | length > 0 else [])
+        + (['--accept-routes'] if tailscale_accept_routes | bool else [])
+        + (['--ssh'] if tailscale_ssh_enabled | bool else [])
+        + (['--advertise-exit-node'] if tailscale_exit_node | bool else [])
+        + (['--stateful-filtering'] if tailscale_stateful_filtering | bool else [])
+        + tailscale_extra_up_args
+      }}"
   no_log: true
   when: tailscale_enabled | bool
   tags: [deploy, services, tailscale, tailscale_config, phase3]
@@ -90,6 +147,22 @@
   when:
     - tailscale_enabled | bool
     - not ansible_check_mode
+  tags: [deploy, services, tailscale, tailscale_config, phase3]
+
+- name: Configure Tailscale Peer Relay
+  become: true
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - set
+      - "--relay-server-port={{ tailscale_relay_server_port }}"
+      - "--relay-server-static-endpoints={{ tailscale_relay_server_static_endpoints | join(',') }}"
+  when:
+    - tailscale_enabled | bool
+    - tailscale_relay_server_port | int > 0
+    - not ansible_check_mode
+  register: tailscale_relay_set
+  changed_when: false
   tags: [deploy, services, tailscale, tailscale_config, phase3]
 
 - name: Persist Tailscale rollback baseline

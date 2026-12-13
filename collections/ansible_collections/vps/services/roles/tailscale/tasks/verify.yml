@@ -1,4 +1,10 @@
 ---
+- name: Resolve Tailscale service manager for verify
+  ansible.builtin.set_fact:
+    tailscale_service_manager: >-
+      {{ 'openrc' if (ansible_facts.os_family | default(ansible_os_family | default(''))) == 'Alpine'
+         else (ansible_service_mgr | default('systemd')) }}
+  tags: [verify, services, tailscale, tailscale_verify, phase3]
 - name: Check Tailscale daemon status on systemd
   become: true
   ansible.builtin.systemd:
