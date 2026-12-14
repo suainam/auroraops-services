@@ -1185,25 +1185,29 @@
         docker_apps_sub_store_public_mihomo_rules.index('DOMAIN-SUFFIX,api.bilibili.com,🇭🇰 港澳')
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
       - >-
         docker_apps_sub_store_public_mihomo_rules.index('GEOSITE,bilibili@!cn,🇭🇰 港澳')
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
       - >-
         docker_apps_sub_store_public_mihomo_rules.index('DOMAIN-SUFFIX,bilibili.tv,🇭🇰 港澳')
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
       - >-
         docker_apps_sub_store_public_mihomo_rules.index('DOMAIN-SUFFIX,bilibili.com,DIRECT')
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
       - >-
         docker_apps_sub_store_public_mihomo_rules.index('GEOSITE,github,🚀 默认代理')
@@ -1224,12 +1228,14 @@
         docker_apps_sub_store_public_mihomo_rules.index('GEOSITE,github,🚀 默认代理')
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
       - >-
         docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
         < docker_apps_sub_store_public_mihomo_rules.index('GEOSITE,geolocation-!cn,🚀 默认代理')
       - >-
@@ -1271,7 +1277,8 @@
         docker_apps_sub_store_public_mihomo_rules.index(item)
         < docker_apps_sub_store_public_mihomo_rules.index(
           docker_apps_sub_store_public_mihomo_rules
-          | select('match', '^PROCESS-PATH') | first
+          | select('match', '^PROCESS-PATH')
+          | reject('search', ',DIRECT$') | first
         )
     fail_msg: "Public Sub-Store destination rules must precede process fallbacks"
   loop:
