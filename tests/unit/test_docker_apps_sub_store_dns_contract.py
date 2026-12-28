@@ -79,3 +79,27 @@ def test_client_capability_profile_renders_dns_contract_without_app_managed_tun(
         "223.5.5.5",
         "119.29.29.29",
     ]
+
+
+
+def test_mihomo_profile_wrapper_keeps_sniffer_and_tun_separate_under_ansible_trimming():
+    """Included capability template must not concatenate into the tun block."""
+    environment = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(str(TEMPLATE_ROOT)),
+        undefined=jinja2.StrictUndefined,
+        trim_blocks=True,
+        keep_trailing_newline=False,
+    )
+    environment.filters["regex_replace"] = _regex_replace
+    environment.filters["to_json"] = json.dumps
+    rendered = environment.get_template("sub_store_mihomo_profile.yaml.j2").render(
+        docker_apps_sub_store_capability_providers=[],
+        sub_store_capability_provider_display_groups={},
+        sub_store_capability_fake_ip_range="198.19.0.0/16",
+        singbox_domain="proxy.example.com",
+        sub_store_capability_private_rules=[],
+        sub_store_capability_private_fake_ip_filter=["+.corp.example.com"],
+    )
+    profile = yaml.safe_load(rendered)
+    assert profile["sniffer"]["sniff"]["TLS"]["ports"] == [443]
+    assert profile["tun"]["enable"] is True
