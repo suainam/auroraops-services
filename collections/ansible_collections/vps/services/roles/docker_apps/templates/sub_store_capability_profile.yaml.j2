@@ -319,3 +319,14 @@ proxy-groups:
 {% include 'sub_store_capability_profile/rules.yaml.j2' %}
 
 {% include 'sub_store_capability_profile/dns.yaml.j2' %}
+
+# Narrow pure-IP SNI recovery for TUN traffic (e.g. Muse native gateway):
+# restore the TLS hostname so proxied connections dial by domain instead of an
+# unreachable system-DNS edge IP. TLS 443 only; HTTP/QUIC sniffing stays off.
+sniffer:
+  enable: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    TLS:
+      ports: [443]

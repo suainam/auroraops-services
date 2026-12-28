@@ -40,6 +40,12 @@ def test_client_capability_profile_renders_dns_contract_without_app_managed_tun(
         pytest.fail(f"PyYAML ScannerError encountered while parsing rendered template: {exc}")
     assert isinstance(profile, dict)
     assert "tun" not in profile
+    assert profile["sniffer"] == {
+        "enable": True,
+        "parse-pure-ip": True,
+        "override-destination": True,
+        "sniff": {"TLS": {"ports": [443]}},
+    }
 
     dns = profile["dns"]
     assert dns["ipv6"] is True
