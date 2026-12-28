@@ -186,6 +186,9 @@
 
 - name: Sing-box Native - Resolve effective memory envelope (physical vs cgroup)
   become: true
+  # Read-only probe (/proc, /sys); run it in --check too so the rendered
+  # GOMEMLIMIT reflects the real memory envelope instead of 0MiB.
+  check_mode: false
   ansible.builtin.command:
     argv:
       - /bin/sh

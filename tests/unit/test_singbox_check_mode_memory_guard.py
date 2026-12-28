@@ -66,6 +66,10 @@ def test_the_probe_itself_is_not_skipped_in_check_mode() -> None:
     probe = find("Resolve effective memory envelope")
 
     assert "not ansible_check_mode" not in str(probe.get("when", ""))
+    assert probe.get("check_mode") is False, (
+        "the read-only probe must run in check mode so GOMEMLIMIT is rendered "
+        "from the real memory envelope, not 0MiB"
+    )
     assert probe["ansible.builtin.command"]["argv"][0] == "/bin/sh"
 
 
